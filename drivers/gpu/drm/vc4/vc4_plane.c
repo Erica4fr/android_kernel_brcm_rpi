@@ -463,7 +463,11 @@ static u32 vc4_lbm_size(struct drm_plane_state *state)
 		lbm = pix_per_line * 16;
 	}
 
-	lbm = roundup(lbm, 32);
+	/* Align it to 64 bytes */
+	lbm = roundup(lbm, 64);
+
+	/* Each "word" of the LBM memory contains 2 pixels */
+	lbm /= 2;
 
 	return lbm;
 }
