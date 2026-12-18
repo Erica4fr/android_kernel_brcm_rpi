@@ -1481,6 +1481,7 @@ int brcmf_p2p_notify_action_tx_complete(struct brcmf_if *ifp,
  * brcmf_p2p_tx_action_frame() - send action frame over fil.
  *
  * @p2p: p2p info struct for vif.
+ * @ifp: interface to send on when there is no P2P device interface.
  * @af_params: action frame data/info.
  *
  * Send an action frame immediately without doing channel synchronization.
@@ -1490,6 +1491,7 @@ int brcmf_p2p_notify_action_tx_complete(struct brcmf_if *ifp,
  * frame is transmitted.
  */
 static s32 brcmf_p2p_tx_action_frame(struct brcmf_p2p_info *p2p,
+				     struct brcmf_if *ifp,
 				     struct brcmf_fil_af_params_le *af_params)
 {
 	struct brcmf_cfg80211_vif *vif;
@@ -1502,9 +1504,12 @@ static s32 brcmf_p2p_tx_action_frame(struct brcmf_p2p_info *p2p,
 	clear_bit(BRCMF_P2P_STATUS_ACTION_TX_COMPLETED, &p2p->status);
 	clear_bit(BRCMF_P2P_STATUS_ACTION_TX_NOACK, &p2p->status);
 
+	/* Without a P2P device interface (e.g. GAS/ANQP queries from a plain
+	 * station when P2P is disabled), send on the requesting interface.
+	 */
 	vif = p2p->bss_idx[P2PAPI_BSSCFG_DEVICE].vif;
-	err = brcmf_fil_bsscfg_data_set(vif->ifp, "actframe", af_params,
-					sizeof(*af_params));
+	err = brcmf_fil_bsscfg_data_set(vif ? vif->ifp : ifp, "actframe",
+					af_params, sizeof(*af_params));
 	if (err) {
 		brcmf_err(" sending action frame has failed\n");
 		goto exit;
@@ -1755,6 +1760,7 @@ bool brcmf_p2p_send_action_frame(struct brcmf_cfg80211_info *cfg,
 	/* validate channel and p2p ies */
 	if (config_af_params.search_channel &&
 	    IS_P2P_SOCIAL_CHANNEL(le32_to_cpu(af_params->channel)) &&
+	    p2p->bss_idx[P2PAPI_BSSCFG_DEVICE].vif &&
 	    p2p->bss_idx[P2PAPI_BSSCFG_DEVICE].vif->saved_ie.probe_req_ie_len) {
 		afx_hdl = &p2p->afx_hdl;
 		afx_hdl->peer_listen_chan = le32_to_cpu(af_params->channel);
@@ -1779,7 +1785,7 @@ bool brcmf_p2p_send_action_frame(struct brcmf_cfg80211_info *cfg,
 	tx_retry = 0;
 	while (!p2p->block_gon_req_tx &&
 	       (ack == false) && (tx_retry < P2P_AF_TX_MAX_RETRY)) {
-		ack = !brcmf_p2p_tx_action_frame(p2p, af_params);
+		ack = !brcmf_p2p_tx_action_frame(p2p, ifp, af_params);
 		tx_retry++;
 	}
 	if (ack == false) {
