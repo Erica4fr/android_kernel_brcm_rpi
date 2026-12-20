@@ -38,6 +38,10 @@ Optional properties:
 - cts-event-workaround:
 	   Enables the (otherwise vendor-specific) workaround for the
 	   CTS-induced TX lockup.
+- rx-fifo-low-threshold:
+	   Raise the receive interrupt when the RX FIFO is 1/8 full
+	   instead of half full. Gives the CPU more time to drain the
+	   FIFO on links without flow control.
 
 See also bindings/arm/primecell.txt
 

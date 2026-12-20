@@ -269,6 +269,7 @@ struct uart_amba_port {
 	unsigned int		fifosize;	/* vendor-specific */
 	unsigned int		old_cr;		/* state during shutdown */
 	unsigned int		fixed_baud;	/* vendor-set fixed baud rate */
+	unsigned int		ifls;		/* FIFO interrupt levels */
 	char			type[12];
 	bool			irq_locked;	/* in irq, unreleased lock */
 #ifdef CONFIG_DMA_ENGINE
@@ -1824,7 +1825,7 @@ static int pl011_startup(struct uart_port *port)
 	if (retval)
 		goto clk_dis;
 
-	pl011_write(uap->vendor->ifls, uap, REG_IFLS);
+	pl011_write(uap->ifls, uap, REG_IFLS);
 
 	spin_lock_irq(&uap->port.lock);
 
@@ -2710,6 +2711,12 @@ static int pl011_probe(struct amba_device *dev, const struct amba_id *id)
 
 	uap->reg_offset = vendor->reg_offset;
 	uap->vendor = vendor;
+	uap->ifls = vendor->ifls;
+	if (of_property_read_bool(dev->dev.of_node, "rx-fifo-low-threshold")) {
+		/* RXIFLSEL is bits 5:3 of UARTIFLS */
+		uap->ifls = (uap->ifls & ~(7 << 3)) | UART011_IFLS_RX1_8;
+		dev_info(&dev->dev, "RX interrupt at 1/8 full\n");
+	}
 	uap->fifosize = vendor->get_fifosize(dev);
 	uap->port.iotype = vendor->access_32b ? UPIO_MEM32 : UPIO_MEM;
 	uap->port.irq = dev->irq[0];
