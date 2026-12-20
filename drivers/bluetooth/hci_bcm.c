@@ -59,6 +59,9 @@
 
 #define BCM_AUTOSUSPEND_DELAY	5000 /* default autosleep delay */
 
+/* Longest pause allowed inside a received frame */
+#define BCM_RX_STALE_TIMEOUT	msecs_to_jiffies(500)
+
 /**
  * struct bcm_device - device driver resources
  * @serdev_hu: HCI UART controller struct
@@ -126,6 +129,7 @@ struct bcm_device {
 /* generic bcm uart resources */
 struct bcm_data {
 	struct sk_buff		*rx_skb;
+	unsigned long		rx_last;	/* jiffies of the last byte */
 	struct sk_buff_head	txq;
 
 	struct bcm_device	*dev;
@@ -603,6 +607,20 @@ static int bcm_recv(struct hci_uart *hu, const void *data, int count)
 
 	if (!test_bit(HCI_UART_REGISTERED, &hu->flags))
 		return -EUNATCH;
+
+	/* The controller sends each frame in one burst. A frame still
+	 * incomplete long after its last byte lost a byte on the UART
+	 * (possible on boards without flow control) and would swallow the
+	 * frames after it, so drop it and start over.
+	 */
+	if (bcm->rx_skb &&
+	    time_after(jiffies, bcm->rx_last + BCM_RX_STALE_TIMEOUT)) {
+		bt_dev_warn(hu->hdev, "BCM: dropping stale partial frame (%u bytes)",
+			    bcm->rx_skb->len);
+		kfree_skb(bcm->rx_skb);
+		bcm->rx_skb = NULL;
+	}
+	bcm->rx_last = jiffies;
 
 	bcm->rx_skb = h4_recv_buf(hu->hdev, bcm->rx_skb, data, count,
 				  bcm_recv_pkts, ARRAY_SIZE(bcm_recv_pkts));
