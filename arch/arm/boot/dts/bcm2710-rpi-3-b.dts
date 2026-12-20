@@ -13,6 +13,20 @@
 		bootargs = "coherent_pool=1M 8250.nr_uarts=1";
 	};
 
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/* Survives warm reboots: oops, panic and console logs for pstore */
+		ramoops@2ff00000 {
+			compatible = "ramoops";
+			reg = <0x2ff00000 0x100000>;
+			record-size = <0x20000>;
+			console-size = <0x80000>;
+		};
+	};
+
 	aliases {
 		serial0 = &uart1;
 		serial1 = &uart0;
