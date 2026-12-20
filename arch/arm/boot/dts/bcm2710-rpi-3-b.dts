@@ -107,6 +107,17 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart0_pins &bt_pins>;
 	status = "okay";
+
+	/*
+	 * BCM43438 Bluetooth driven by the kernel (hci_bcm over serdev), as in
+	 * the mainline bcm2837-rpi-3-b.dts. This board wires no RTS/CTS to the
+	 * chip, so keep the speed Raspberry Pi OS uses without flow control.
+	 */
+	bluetooth {
+		compatible = "brcm,bcm43438-bt";
+		max-speed = <921600>;
+		shutdown-gpios = <&expgpio 0 GPIO_ACTIVE_HIGH>;
+	};
 };
 
 &uart1 {
